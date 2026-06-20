@@ -4,9 +4,11 @@ import { usePathname } from 'next/navigation'
 
 const NAV = [
   { label: 'Employees', href: '/hr/employees' },
+  { label: 'Scheduling', href: '/hr/scheduling' },
   { label: 'Attendance', href: '/hr/attendance' },
   { label: 'Leave', href: '/hr/leave' },
   { label: 'Payroll', href: '/hr/payroll' },
+  { label: 'Public Holidays', href: '/hr/public-holidays' },
 ]
 
 export default function HrLayout({ children }: { children: React.ReactNode }) {

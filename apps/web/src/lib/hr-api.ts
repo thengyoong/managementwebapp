@@ -26,6 +26,12 @@ async function hrPatch(path: string, token: string, body?: any) {
   return res.json()
 }
 
+async function hrDelete(path: string, token: string) {
+  const res = await fetch(`${HR_URL}/api/v1${path}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new Error(`HR API DELETE ${path}: ${res.status}`)
+  return res.json()
+}
+
 export const hrApi = {
   employees: {
     list: (params: Record<string, string>, token: string) =>
@@ -60,5 +66,20 @@ export const hrApi = {
     create: (data: any, token: string) => hrPost('/hr/payroll/runs', token, data),
     get: (id: string, token: string) => hrGet(`/hr/payroll/runs/${id}`, token),
     approve: (id: string, token: string) => hrPatch(`/hr/payroll/runs/${id}/approve`, token),
+  },
+  schedules: {
+    list: (outletId: string, token: string) => hrGet(`/hr/schedules?outletId=${outletId}`, token),
+    getWeek: (outletId: string, weekStart: string, token: string) => hrGet(`/hr/schedules/week?outletId=${outletId}&weekStart=${weekStart}`, token),
+    summary: (outletId: string, weekStart: string, token: string) => hrGet(`/hr/schedules/summary?outletId=${outletId}&weekStart=${weekStart}`, token),
+    create: (outletId: string, weekStart: string, token: string) => hrPost('/hr/schedules', token, { outletId, weekStart }),
+    addShift: (scheduleId: string, data: any, token: string) => hrPost(`/hr/schedules/${scheduleId}/shifts`, token, data),
+    updateShift: (shiftId: string, data: any, token: string) => hrPatch(`/hr/schedules/shifts/${shiftId}`, token, data),
+    removeShift: (shiftId: string, token: string) => hrDelete(`/hr/schedules/shifts/${shiftId}`, token),
+    publish: (scheduleId: string, token: string) => hrPatch(`/hr/schedules/${scheduleId}/publish`, token),
+  },
+  publicHolidays: {
+    list: (nationId: string, year: number, token: string) => hrGet(`/hr/public-holidays?nationId=${nationId}&year=${year}`, token),
+    seedMY: (nationId: string, year: number, token: string) => hrPost('/hr/public-holidays/seed-my', token, { nationId, year }),
+    create: (data: any, token: string) => hrPost('/hr/public-holidays', token, data),
   },
 }

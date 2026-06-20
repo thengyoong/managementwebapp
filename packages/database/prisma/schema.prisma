@@ -65,6 +65,7 @@ model Nation {
   leaveTypes LeaveType[]
   payrollRuns PayrollRun[]
   vendors    Vendor[]
+  publicHolidays PublicHoliday[]
 
   @@map("nations")
 }
@@ -913,6 +914,21 @@ model LeaveRequest {
   @@index([employeeId, status])
   @@index([leaveTypeId])
   @@map("leave_requests")
+}
+
+model PublicHoliday {
+  id       String   @id @default(uuid()) @db.Uuid
+  nationId String   @map("nation_id") @db.Uuid
+  date     DateTime @db.Date
+  name     String   @db.VarChar(100)
+  isNational Boolean @default(true) @map("is_national")
+  stateCode  String? @map("state_code") @db.VarChar(10)
+
+  nation Nation @relation(fields: [nationId], references: [id])
+
+  @@unique([nationId, date, stateCode])
+  @@index([nationId, date])
+  @@map("public_holidays")
 }
 
 model WorkSchedule {

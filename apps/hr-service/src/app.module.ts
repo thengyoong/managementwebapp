@@ -11,6 +11,8 @@ import { LeaveModule } from './leave/leave.module'
 import { AttendanceModule } from './attendance/attendance.module'
 import { PayrollModule } from './payroll/payroll.module'
 import { HealthModule } from './health/health.module'
+import { SchedulingModule } from './scheduling/scheduling.module'
+import { PublicHolidaysModule } from './public-holidays/public-holidays.module'
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import { HealthModule } from './health/health.module'
     AttendanceModule,
     PayrollModule,
     HealthModule,
+    SchedulingModule,
+    PublicHolidaysModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
