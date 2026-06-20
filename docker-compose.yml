@@ -1,0 +1,103 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fnb_postgres
+    environment:
+      POSTGRES_USER: fnb_user
+      POSTGRES_PASSWORD: fnb_password
+      POSTGRES_DB: fnb_db
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U fnb_user -d fnb_db']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fnb_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: fnb_redis
+    command: redis-server --appendonly yes
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fnb_network
+
+  zookeeper:
+    image: bitnami/zookeeper:3.9
+    container_name: fnb_zookeeper
+    environment:
+      ALLOW_ANONYMOUS_LOGIN: 'yes'
+    volumes:
+      - zookeeper_data:/bitnami
+    networks:
+      - fnb_network
+
+  kafka:
+    image: bitnami/kafka:3.6
+    container_name: fnb_kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - '9092:9092'
+    environment:
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      ALLOW_PLAINTEXT_LISTENER: 'yes'
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    volumes:
+      - kafka_data:/bitnami
+    networks:
+      - fnb_network
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: fnb_kafka_ui
+    depends_on:
+      - kafka
+    ports:
+      - '8080:8080'
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    networks:
+      - fnb_network
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: fnb_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@fnb.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - '5050:80'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - fnb_network
+
+volumes:
+  postgres_data:
+  redis_data:
+  zookeeper_data:
+  kafka_data:
+
+networks:
+  fnb_network:
+    driver: bridge
