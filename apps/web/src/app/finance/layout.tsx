@@ -7,6 +7,11 @@ const NAV = [
   { label: 'Cash', href: '/finance/cash' },
   { label: 'Journals', href: '/finance/journals' },
   { label: 'Accounts', href: '/finance/accounts' },
+  { label: 'AP', href: '/finance/ap' },
+  { label: 'AR', href: '/finance/ar' },
+  { label: 'P&L', href: '/finance/reports/pnl' },
+  { label: 'Budget', href: '/finance/reports/budget' },
+  { label: 'Periods', href: '/finance/periods' },
 ]
 
 export default function FinanceLayout({ children }: { children: React.ReactNode }) {
@@ -25,7 +30,7 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
             href={n.href as any}
             className={[
               'text-sm px-3 py-1.5 rounded-md transition',
-              path === n.href ? 'bg-red-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-700',
+              path.startsWith(n.href) ? 'bg-red-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-700',
             ].join(' ')}
           >
             {n.label}
