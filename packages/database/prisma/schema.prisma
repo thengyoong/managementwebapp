@@ -64,6 +64,7 @@ model Nation {
   employees  Employee[]
   leaveTypes LeaveType[]
   payrollRuns PayrollRun[]
+  vendors    Vendor[]
 
   @@map("nations")
 }
@@ -143,8 +144,10 @@ model Outlet {
   attendances          Attendance[]
   arInvoices           ARInvoice[]
   budgets              Budget[]
-  inventoryRecords     Inventory[]
+  inventoryRecords      Inventory[]
   inventoryTransactions InventoryTransaction[]
+  purchaseOrders        PurchaseOrder[]
+  goodsReceiptNotes     GoodsReceiptNote[]
 
   @@unique([brandId, code])
   @@map("outlets")
@@ -1143,6 +1146,8 @@ model Ingredient {
   inventoryRecords Inventory[]
   transactions     InventoryTransaction[]
   recipeLines      RecipeIngredient[]
+  poLines          POLine[]
+  grnLines         GRNLine[]
 
   @@unique([brandId, code])
   @@index([brandId, isActive])
@@ -1217,5 +1222,125 @@ model RecipeIngredient {
   @@unique([recipeId, ingredientId])
   @@index([recipeId])
   @@map("recipe_ingredients")
+}
+
+// ─── M9: PROCUREMENT ──────────────────────────────────────────────────────────
+
+enum POStatus {
+  draft
+  submitted
+  approved
+  partially_received
+  received
+  cancelled
+}
+
+enum GRNStatus {
+  draft
+  confirmed
+}
+
+model Vendor {
+  id               String   @id @default(uuid()) @db.Uuid
+  nationId         String   @map("nation_id") @db.Uuid
+  code             String   @unique @db.VarChar(30)
+  name             String   @db.VarChar(150)
+  type             String?  @db.VarChar(30)
+  paymentTermsDays Int      @default(30) @map("payment_terms_days")
+  currencyCode     String   @default("MYR") @map("currency_code") @db.Char(3)
+  contact          Json?
+  address          Json?
+  taxId            String?  @map("tax_id") @db.VarChar(50)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  nation         Nation          @relation(fields: [nationId], references: [id])
+  purchaseOrders PurchaseOrder[]
+
+  @@index([nationId, isActive])
+  @@map("vendors")
+}
+
+model PurchaseOrder {
+  id           String   @id @default(uuid()) @db.Uuid
+  outletId     String   @map("outlet_id") @db.Uuid
+  vendorId     String   @map("vendor_id") @db.Uuid
+  poNumber     String   @unique @map("po_number") @db.VarChar(30)
+  status       POStatus @default(draft)
+  requiredBy   DateTime? @map("required_by") @db.Date
+  totalAmount  Decimal? @map("total_amount") @db.Decimal(12, 2)
+  currencyCode String   @default("MYR") @map("currency_code") @db.Char(3)
+  notes        String?
+  approvedBy   String?  @map("approved_by") @db.Uuid
+  approvedAt   DateTime? @map("approved_at") @db.Timestamptz()
+  createdBy    String?  @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  outlet Outlet   @relation(fields: [outletId], references: [id])
+  vendor Vendor   @relation(fields: [vendorId], references: [id])
+  lines  POLine[]
+  grns   GoodsReceiptNote[]
+
+  @@index([outletId, status])
+  @@index([vendorId])
+  @@map("purchase_orders")
+}
+
+model POLine {
+  id           String  @id @default(uuid()) @db.Uuid
+  poId         String  @map("po_id") @db.Uuid
+  ingredientId String  @map("ingredient_id") @db.Uuid
+  quantity     Decimal @db.Decimal(10, 3)
+  unit         String  @db.VarChar(20)
+  unitPrice    Decimal @map("unit_price") @db.Decimal(10, 4)
+  lineTotal    Decimal @map("line_total") @db.Decimal(12, 2)
+  receivedQty  Decimal @default(0) @map("received_qty") @db.Decimal(10, 3)
+
+  po         PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  ingredient Ingredient    @relation(fields: [ingredientId], references: [id])
+  grnLines   GRNLine[]
+
+  @@index([poId])
+  @@map("po_lines")
+}
+
+model GoodsReceiptNote {
+  id           String    @id @default(uuid()) @db.Uuid
+  poId         String    @map("po_id") @db.Uuid
+  outletId     String    @map("outlet_id") @db.Uuid
+  grnNumber    String    @unique @map("grn_number") @db.VarChar(30)
+  status       GRNStatus @default(draft)
+  receivedAt   DateTime  @default(now()) @map("received_at") @db.Timestamptz()
+  receivedBy   String?   @map("received_by") @db.Uuid
+  deliveryNote String?   @map("delivery_note") @db.VarChar(100)
+  notes        String?
+
+  po     PurchaseOrder @relation(fields: [poId], references: [id])
+  outlet Outlet        @relation(fields: [outletId], references: [id])
+  lines  GRNLine[]
+
+  @@index([outletId, receivedAt(sort: Desc)])
+  @@index([poId])
+  @@map("goods_receipt_notes")
+}
+
+model GRNLine {
+  id              String   @id @default(uuid()) @db.Uuid
+  grnId           String   @map("grn_id") @db.Uuid
+  poLineId        String?  @map("po_line_id") @db.Uuid
+  ingredientId    String   @map("ingredient_id") @db.Uuid
+  receivedQty     Decimal  @map("received_qty") @db.Decimal(10, 3)
+  batchNumber     String?  @map("batch_number") @db.VarChar(50)
+  expiryDate      DateTime? @map("expiry_date") @db.Date
+  unitCost        Decimal  @map("unit_cost") @db.Decimal(10, 4)
+  isAccepted      Boolean  @default(true) @map("is_accepted")
+  rejectionReason String?  @map("rejection_reason")
+
+  grn        GoodsReceiptNote @relation(fields: [grnId], references: [id], onDelete: Cascade)
+  poLine     POLine?          @relation(fields: [poLineId], references: [id])
+  ingredient Ingredient       @relation(fields: [ingredientId], references: [id])
+
+  @@index([grnId])
+  @@map("grn_lines")
 }
 

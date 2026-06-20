@@ -7,6 +7,9 @@ const NAV = [
   { label: 'Inventory', href: '/scm/inventory' },
   { label: 'Recipes', href: '/scm/recipes' },
   { label: 'Waste', href: '/scm/waste' },
+  { label: 'Vendors', href: '/scm/vendors' },
+  { label: 'Purchase Orders', href: '/scm/purchase-orders' },
+  { label: 'GRN', href: '/scm/grn' },
 ]
 
 export default function ScmLayout({ children }: { children: React.ReactNode }) {

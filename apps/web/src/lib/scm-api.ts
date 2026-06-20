@@ -55,4 +55,25 @@ export const scmApi = {
     record: (body: object) => scmPost('scm/waste', body),
     report: (outletId: string, from: string, to: string) => scmGet(`scm/waste/report?outletId=${outletId}&from=${from}&to=${to}`),
   },
+  vendors: {
+    list: (nationId: string) => scmGet(`scm/vendors?nationId=${nationId}`),
+    get: (id: string) => scmGet(`scm/vendors/${id}`),
+    create: (data: object) => scmPost('scm/vendors', data),
+    update: (id: string, data: object) => scmPatch(`scm/vendors/${id}`, data),
+  },
+  purchaseOrders: {
+    list: (outletId: string, status?: string) => scmGet(`scm/purchase-orders?outletId=${outletId}${status ? `&status=${status}` : ''}`),
+    get: (id: string) => scmGet(`scm/purchase-orders/${id}`),
+    create: (data: object) => scmPost('scm/purchase-orders', data),
+    submit: (id: string) => scmPatch(`scm/purchase-orders/${id}/submit`, {}),
+    approve: (id: string) => scmPatch(`scm/purchase-orders/${id}/approve`, {}),
+    cancel: (id: string) => scmPatch(`scm/purchase-orders/${id}/cancel`, {}),
+  },
+  grn: {
+    list: (outletId: string) => scmGet(`scm/grn?outletId=${outletId}`),
+    get: (id: string) => scmGet(`scm/grn/${id}`),
+    create: (data: object) => scmPost('scm/grn', data),
+    confirm: (id: string) => scmPatch(`scm/grn/${id}/confirm`, {}),
+    match: (id: string) => scmGet(`scm/grn/${id}/match`),
+  },
 }
