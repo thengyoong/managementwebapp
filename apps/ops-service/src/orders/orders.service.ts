@@ -1,7 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common'
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common'
 import { PrismaService } from '../database/prisma.service'
 import { CreateOrderDto, AddOrderItemDto, UpdateOrderItemDto, VoidOrderItemDto, UpdateOrderStatusDto, ProcessPaymentDto } from './dto/orders.dto'
 import { EventEmitter2 } from '@nestjs/event-emitter'
+
+const FINANCE_URL = process.env.FINANCE_SERVICE_URL ?? 'http://localhost:3004'
 
 const SST_RATE = 0.06
 const SERVICE_CHARGE_RATE = 0.10
@@ -19,6 +21,8 @@ function roundMYR(value: number): number {
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name)
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: EventEmitter2,
@@ -191,6 +195,7 @@ export class OrdersService {
     const paidSoFar = order.payments.reduce((s, p) => s + Number(p.amount), 0) + dto.amount
     if (paidSoFar >= totalPaid) {
       await this.updateStatus(orderId, { status: 'closed' as any })
+      this.postFinanceEvent(order, dto.method)
     }
 
     return { payment, changeAmount }
@@ -254,6 +259,26 @@ export class OrdersService {
         changeAmount: p.changeAmount ? Number(p.changeAmount) : null,
       })),
     }
+  }
+
+  private postFinanceEvent(order: any, paymentMethod: string) {
+    const body = JSON.stringify({
+      brandId: order.brandId ?? '',
+      outletId: order.outletId,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      subtotal: Number(order.subtotal),
+      serviceCharge: Number(order.serviceCharge),
+      taxAmount: Number(order.taxAmount),
+      total: Number(order.total),
+      paymentMethod,
+      occurredAt: new Date().toISOString(),
+    })
+    fetch(`${FINANCE_URL}/api/v1/finance/events/order-completed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    }).catch((err) => this.logger.warn(`Finance webhook failed: ${err.message}`))
   }
 
   private async recalculateTotals(orderId: string) {

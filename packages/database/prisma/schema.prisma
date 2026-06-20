@@ -60,6 +60,7 @@ model Nation {
   users  User[]
   roles  Role[]
   regions Region[]
+  taxRates TaxRate[]
 
   @@map("nations")
 }
@@ -76,6 +77,7 @@ model Brand {
   nation  Nation   @relation(fields: [nationId], references: [id])
   regions Region[]
   outlets Outlet[]
+  accounts Account[]
 
   @@unique([nationId, code])
   @@map("brands")
@@ -124,6 +126,9 @@ model Outlet {
   orders         Order[]
   reservations   Reservation[]
   shifts         Shift[]
+  financialEvents FinancialEvent[]
+  journalLines    JournalLine[]
+  vendorInvoices  VendorInvoice[]
 
   @@unique([brandId, code])
   @@map("outlets")
@@ -585,3 +590,154 @@ model AuditLog {
   @@index([tenantPath, createdAt(sort: Desc)])
   @@map("audit_log")
 }
+
+// ─── M3: FINANCE CORE ─────────────────────────────────────────────────────────
+
+enum AccountType {
+  asset
+  liability
+  equity
+  revenue
+  expense
+}
+
+enum JournalStatus {
+  posted
+  reversed
+}
+
+enum TaxType {
+  sst
+  service_charge
+  gst
+  vat
+}
+
+enum VendorInvoiceStatus {
+  pending
+  approved
+  paid
+  disputed
+}
+
+model Account {
+  id       String      @id @default(uuid()) @db.Uuid
+  brandId  String      @map("brand_id") @db.Uuid
+  code     String      @db.VarChar(20)
+  name     String      @db.VarChar(100)
+  type     AccountType
+  subType  String?     @map("sub_type") @db.VarChar(50)
+  parentId String?     @map("parent_id") @db.Uuid
+  isActive Boolean     @default(true) @map("is_active")
+
+  brand        Brand    @relation(fields: [brandId], references: [id])
+  parent       Account? @relation("AccountParent", fields: [parentId], references: [id])
+  children     Account[] @relation("AccountParent")
+  journalLines JournalLine[]
+
+  @@unique([brandId, code])
+  @@index([brandId, type])
+  @@map("accounts")
+}
+
+model FinancialEvent {
+  id            BigInt   @id @default(autoincrement())
+  eventId       String   @unique @default(uuid()) @map("event_id") @db.Uuid
+  eventType     String   @map("event_type") @db.VarChar(100)
+  aggregateId   String   @map("aggregate_id") @db.Uuid
+  aggregateType String   @map("aggregate_type") @db.VarChar(50)
+  outletId      String?  @map("outlet_id") @db.Uuid
+  brandId       String?  @map("brand_id") @db.Uuid
+  nationId      String?  @map("nation_id") @db.Uuid
+  payload       Json
+  occurredAt    DateTime @map("occurred_at") @db.Timestamptz()
+  recordedAt    DateTime @default(now()) @map("recorded_at") @db.Timestamptz()
+  recordedBy    String?  @map("recorded_by") @db.Uuid
+
+  outlet         Outlet?        @relation(fields: [outletId], references: [id])
+  journalEntries JournalEntry[]
+
+  @@index([aggregateId, aggregateType])
+  @@index([eventType, occurredAt(sort: Desc)])
+  @@index([outletId, occurredAt(sort: Desc)])
+  @@map("financial_events")
+}
+
+model JournalEntry {
+  id          String        @id @default(uuid()) @db.Uuid
+  eventId     String?       @map("event_id") @db.Uuid
+  reference   String        @db.VarChar(100)
+  description String?
+  currency    String        @default("MYR") @db.Char(3)
+  fxRate      Decimal       @default(1) @map("fx_rate") @db.Decimal(12, 6)
+  period      DateTime      @db.Date
+  status      JournalStatus @default(posted)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  event FinancialEvent? @relation(fields: [eventId], references: [eventId])
+  lines JournalLine[]
+
+  @@index([period])
+  @@index([reference])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  journalId   String  @map("journal_id") @db.Uuid
+  accountId   String  @map("account_id") @db.Uuid
+  debit       Decimal @default(0) @db.Decimal(15, 2)
+  credit      Decimal @default(0) @db.Decimal(15, 2)
+  outletId    String? @map("outlet_id") @db.Uuid
+  description String?
+
+  journal JournalEntry @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  account Account      @relation(fields: [accountId], references: [id])
+  outlet  Outlet?      @relation(fields: [outletId], references: [id])
+
+  @@index([journalId])
+  @@index([accountId])
+  @@map("journal_lines")
+}
+
+model TaxRate {
+  id         String   @id @default(uuid()) @db.Uuid
+  nationId   String   @map("nation_id") @db.Uuid
+  name       String   @db.VarChar(50)
+  type       TaxType
+  rate       Decimal  @db.Decimal(5, 4)
+  appliesTo  String[] @map("applies_to")
+  validFrom  DateTime @map("valid_from") @db.Date
+  validUntil DateTime? @map("valid_until") @db.Date
+  isActive   Boolean  @default(true) @map("is_active")
+
+  nation Nation @relation(fields: [nationId], references: [id])
+
+  @@index([nationId, isActive])
+  @@map("tax_rates")
+}
+
+model VendorInvoice {
+  id            String              @id @default(uuid()) @db.Uuid
+  outletId      String              @map("outlet_id") @db.Uuid
+  vendorId      String              @map("vendor_id") @db.Uuid
+  poId          String?             @map("po_id") @db.Uuid
+  invoiceNumber String              @map("invoice_number") @db.VarChar(100)
+  invoiceDate   DateTime            @map("invoice_date") @db.Date
+  dueDate       DateTime            @map("due_date") @db.Date
+  subtotal      Decimal             @db.Decimal(12, 2)
+  taxAmount     Decimal             @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  totalAmount   Decimal             @map("total_amount") @db.Decimal(12, 2)
+  currencyCode  String              @default("MYR") @map("currency_code") @db.Char(3)
+  status        VendorInvoiceStatus @default(pending)
+  approvedBy    String?             @map("approved_by") @db.Uuid
+  paidAt        DateTime?           @map("paid_at") @db.Timestamptz()
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz()
+
+  outlet Outlet @relation(fields: [outletId], references: [id])
+
+  @@index([outletId, status])
+  @@index([dueDate])
+  @@map("vendor_invoices")
+}
+
