@@ -61,6 +61,9 @@ model Nation {
   roles  Role[]
   regions Region[]
   taxRates TaxRate[]
+  employees  Employee[]
+  leaveTypes LeaveType[]
+  payrollRuns PayrollRun[]
 
   @@map("nations")
 }
@@ -77,7 +80,9 @@ model Brand {
   nation  Nation   @relation(fields: [nationId], references: [id])
   regions Region[]
   outlets Outlet[]
-  accounts Account[]
+  accounts    Account[]
+  departments Department[]
+  payrollRuns PayrollRun[]
 
   @@unique([nationId, code])
   @@map("brands")
@@ -129,6 +134,9 @@ model Outlet {
   financialEvents FinancialEvent[]
   journalLines    JournalLine[]
   vendorInvoices  VendorInvoice[]
+  employees       Employee[]
+  workSchedules   WorkSchedule[]
+  attendances     Attendance[]
 
   @@unique([brandId, code])
   @@map("outlets")
@@ -739,5 +747,257 @@ model VendorInvoice {
   @@index([outletId, status])
   @@index([dueDate])
   @@map("vendor_invoices")
+}
+
+// ─── M5: HR CORE ──────────────────────────────────────────────────────────────
+
+enum EmploymentType {
+  full_time
+  part_time
+  contract
+  intern
+}
+
+enum EmployeeStatus {
+  active
+  on_leave
+  suspended
+  terminated
+}
+
+enum LeaveStatus {
+  pending
+  approved
+  rejected
+  cancelled
+}
+
+enum AttendanceMethod {
+  pin
+  qr
+  biometric
+  manual
+}
+
+enum PayrollStatus {
+  draft
+  approved
+  paid
+  locked
+}
+
+enum ScheduleShiftStatus {
+  scheduled
+  confirmed
+  swapped
+  cancelled
+}
+
+model Department {
+  id        String  @id @default(uuid()) @db.Uuid
+  brandId   String  @map("brand_id") @db.Uuid
+  name      String  @db.VarChar(100)
+  isActive  Boolean @default(true) @map("is_active")
+
+  brand     Brand      @relation(fields: [brandId], references: [id])
+  positions Position[]
+  employees Employee[]
+
+  @@index([brandId])
+  @@map("departments")
+}
+
+model Position {
+  id           String     @id @default(uuid()) @db.Uuid
+  departmentId String     @map("department_id") @db.Uuid
+  title        String     @db.VarChar(100)
+  grade        String?    @db.VarChar(20)
+  minSalary    Decimal?   @map("min_salary") @db.Decimal(12, 2)
+  maxSalary    Decimal?   @map("max_salary") @db.Decimal(12, 2)
+  isHourly     Boolean    @default(false) @map("is_hourly")
+  isActive     Boolean    @default(true) @map("is_active")
+
+  department Department @relation(fields: [departmentId], references: [id])
+  employees  Employee[]
+
+  @@index([departmentId])
+  @@map("positions")
+}
+
+model Employee {
+  id               String         @id @default(uuid()) @db.Uuid
+  nationId         String         @map("nation_id") @db.Uuid
+  outletId         String?        @map("outlet_id") @db.Uuid
+  departmentId     String?        @map("department_id") @db.Uuid
+  positionId       String?        @map("position_id") @db.Uuid
+  userId           String?        @unique @map("user_id") @db.Uuid
+  empNumber        String         @unique @map("emp_number") @db.VarChar(30)
+  fullName         String         @map("full_name") @db.VarChar(150)
+  icNumber         String?        @map("ic_number") @db.VarChar(30)
+  dateOfBirth      DateTime?      @map("date_of_birth") @db.Date
+  gender           String?        @db.Char(1)
+  nationality      String?        @db.Char(2)
+  employmentType   EmploymentType @map("employment_type")
+  joinDate         DateTime       @map("join_date") @db.Date
+  endDate          DateTime?      @map("end_date") @db.Date
+  status           EmployeeStatus @default(active)
+  baseSalary       Decimal?       @map("base_salary") @db.Decimal(12, 2)
+  hourlyRate       Decimal?       @map("hourly_rate") @db.Decimal(8, 2)
+  epfNumber        String?        @map("epf_number") @db.VarChar(30)
+  socsoNumber      String?        @map("socso_number") @db.VarChar(30)
+  bankAccount      Json?          @map("bank_account")
+  emergencyContact Json?          @map("emergency_contact")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+
+  nation        Nation         @relation(fields: [nationId], references: [id])
+  outlet        Outlet?        @relation(fields: [outletId], references: [id])
+  department    Department?    @relation(fields: [departmentId], references: [id])
+  position      Position?      @relation(fields: [positionId], references: [id])
+  attendances   Attendance[]
+  leaveRequests LeaveRequest[]
+  scheduleShifts ScheduleShift[]
+  payrollItems  PayrollItem[]
+
+  @@index([nationId, status])
+  @@index([outletId, status])
+  @@index([empNumber])
+  @@map("employees")
+}
+
+model LeaveType {
+  id               String  @id @default(uuid()) @db.Uuid
+  nationId         String  @map("nation_id") @db.Uuid
+  name             String  @db.VarChar(50)
+  daysPerYear      Int?    @map("days_per_year")
+  isPaid           Boolean @default(true) @map("is_paid")
+  carryForwardDays Int     @default(0) @map("carry_forward_days")
+  isActive         Boolean @default(true) @map("is_active")
+
+  nation        Nation         @relation(fields: [nationId], references: [id])
+  leaveRequests LeaveRequest[]
+
+  @@index([nationId])
+  @@map("leave_types")
+}
+
+model LeaveRequest {
+  id           String      @id @default(uuid()) @db.Uuid
+  employeeId   String      @map("employee_id") @db.Uuid
+  leaveTypeId  String      @map("leave_type_id") @db.Uuid
+  startDate    DateTime    @map("start_date") @db.Date
+  endDate      DateTime    @map("end_date") @db.Date
+  days         Decimal     @db.Decimal(4, 1)
+  reason       String?
+  status       LeaveStatus @default(pending)
+  approvedBy   String?     @map("approved_by") @db.Uuid
+  approvedAt   DateTime?   @map("approved_at") @db.Timestamptz()
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+
+  employee  Employee  @relation(fields: [employeeId], references: [id])
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@index([employeeId, status])
+  @@index([leaveTypeId])
+  @@map("leave_requests")
+}
+
+model WorkSchedule {
+  id          String    @id @default(uuid()) @db.Uuid
+  outletId    String    @map("outlet_id") @db.Uuid
+  weekStart   DateTime  @map("week_start") @db.Date
+  publishedAt DateTime? @map("published_at") @db.Timestamptz()
+  publishedBy String?   @map("published_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  outlet Outlet          @relation(fields: [outletId], references: [id])
+  shifts ScheduleShift[]
+
+  @@unique([outletId, weekStart])
+  @@map("work_schedules")
+}
+
+model ScheduleShift {
+  id          String              @id @default(uuid()) @db.Uuid
+  scheduleId  String              @map("schedule_id") @db.Uuid
+  employeeId  String              @map("employee_id") @db.Uuid
+  shiftDate   DateTime            @map("shift_date") @db.Date
+  startTime   String              @map("start_time") @db.VarChar(5)
+  endTime     String              @map("end_time") @db.VarChar(5)
+  breakMins   Int                 @default(30) @map("break_mins")
+  stationType String?             @map("station_type") @db.VarChar(30)
+  status      ScheduleShiftStatus @default(scheduled)
+
+  schedule   WorkSchedule @relation(fields: [scheduleId], references: [id])
+  employee   Employee     @relation(fields: [employeeId], references: [id])
+  attendance Attendance?
+
+  @@index([scheduleId])
+  @@index([employeeId, shiftDate])
+  @@map("schedule_shifts")
+}
+
+model Attendance {
+  id          String            @id @default(uuid()) @db.Uuid
+  employeeId  String            @map("employee_id") @db.Uuid
+  outletId    String            @map("outlet_id") @db.Uuid
+  shiftId     String?           @unique @map("shift_id") @db.Uuid
+  clockIn     DateTime?         @map("clock_in") @db.Timestamptz()
+  clockOut    DateTime?         @map("clock_out") @db.Timestamptz()
+  method      AttendanceMethod?
+  approvedBy  String?           @map("approved_by") @db.Uuid
+  notes       String?
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+
+  employee Employee       @relation(fields: [employeeId], references: [id])
+  outlet   Outlet         @relation(fields: [outletId], references: [id])
+  shift    ScheduleShift? @relation(fields: [shiftId], references: [id])
+
+  @@index([employeeId, clockIn])
+  @@index([outletId, clockIn])
+  @@map("attendance")
+}
+
+model PayrollRun {
+  id          String        @id @default(uuid()) @db.Uuid
+  nationId    String        @map("nation_id") @db.Uuid
+  brandId     String        @map("brand_id") @db.Uuid
+  periodStart DateTime      @map("period_start") @db.Date
+  periodEnd   DateTime      @map("period_end") @db.Date
+  status      PayrollStatus @default(draft)
+  totalGross  Decimal?      @map("total_gross") @db.Decimal(15, 2)
+  totalNet    Decimal?      @map("total_net") @db.Decimal(15, 2)
+  runBy       String?       @map("run_by") @db.Uuid
+  approvedBy  String?       @map("approved_by") @db.Uuid
+  paidAt      DateTime?     @map("paid_at") @db.Timestamptz()
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  nation Nation       @relation(fields: [nationId], references: [id])
+  brand  Brand        @relation(fields: [brandId], references: [id])
+  items  PayrollItem[]
+
+  @@index([nationId, periodStart])
+  @@index([brandId, periodStart])
+  @@map("payroll_runs")
+}
+
+model PayrollItem {
+  id                     String  @id @default(uuid()) @db.Uuid
+  runId                  String  @map("run_id") @db.Uuid
+  employeeId             String  @map("employee_id") @db.Uuid
+  basicPay               Decimal @map("basic_pay") @db.Decimal(12, 2)
+  overtimePay            Decimal @default(0) @map("overtime_pay") @db.Decimal(12, 2)
+  allowances             Json    @default("{}") @map("allowances")
+  deductions             Json    @default("{}") @map("deductions")
+  employerContributions  Json    @default("{}") @map("employer_contributions")
+  grossPay               Decimal @map("gross_pay") @db.Decimal(12, 2)
+  netPay                 Decimal @map("net_pay") @db.Decimal(12, 2)
+
+  run      PayrollRun @relation(fields: [runId], references: [id])
+  employee Employee   @relation(fields: [employeeId], references: [id])
+
+  @@unique([runId, employeeId])
+  @@index([runId])
+  @@map("payroll_items")
 }
 
