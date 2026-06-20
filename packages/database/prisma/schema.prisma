@@ -117,6 +117,14 @@ model Outlet {
   region   Region    @relation(fields: [regionId], references: [id])
   stations Station[]
 
+  menus          Menu[]
+  priceOverrides OutletPriceOverride[]
+  floorSections  FloorSection[]
+  tables         Table[]
+  orders         Order[]
+  reservations   Reservation[]
+  shifts         Shift[]
+
   @@unique([brandId, code])
   @@map("outlets")
 }
@@ -135,6 +143,343 @@ model Station {
 
   @@unique([outletId, code])
   @@map("stations")
+}
+
+// ─── OPERATIONS — ENUMS ──────────────────────────────────────────────────────
+
+enum MenuStatus {
+  draft
+  active
+  archived
+}
+
+enum MenuItemStatus {
+  available
+  unavailable
+  out_of_stock
+}
+
+enum TableStatus {
+  available
+  occupied
+  reserved
+  dirty
+  inactive
+}
+
+enum OrderStatus {
+  open
+  in_prep
+  served
+  closed
+  voided
+}
+
+enum OrderItemStatus {
+  pending
+  in_prep
+  ready
+  served
+  voided
+}
+
+enum PaymentMethod {
+  cash
+  card
+  ewallet
+  loyalty_points
+  voucher
+}
+
+enum PaymentStatus {
+  pending
+  completed
+  refunded
+}
+
+enum ReservationStatus {
+  confirmed
+  seated
+  completed
+  no_show
+  cancelled
+}
+
+enum ShiftStatus {
+  open
+  closed
+}
+
+// ─── OPERATIONS — MENU ───────────────────────────────────────────────────────
+
+model Menu {
+  id          String     @id @default(uuid()) @db.Uuid
+  outletId    String?    @map("outlet_id") @db.Uuid
+  name        String     @db.VarChar(100)
+  description String?    @db.VarChar(500)
+  status      MenuStatus @default(draft)
+  validFrom   DateTime?  @map("valid_from") @db.Date
+  validTo     DateTime?  @map("valid_to") @db.Date
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz()
+
+  outlet     Outlet?        @relation(fields: [outletId], references: [id])
+  categories MenuCategory[]
+
+  @@map("menus")
+}
+
+model MenuCategory {
+  id          String  @id @default(uuid()) @db.Uuid
+  menuId      String  @map("menu_id") @db.Uuid
+  name        String  @db.VarChar(100)
+  description String? @db.VarChar(500)
+  sortOrder   Int     @default(0) @map("sort_order")
+  isActive    Boolean @default(true) @map("is_active")
+
+  menu  Menu       @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  items MenuItem[]
+
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id             String         @id @default(uuid()) @db.Uuid
+  categoryId     String         @map("category_id") @db.Uuid
+  sku            String?        @db.VarChar(50)
+  name           String         @db.VarChar(150)
+  description    String?        @db.VarChar(500)
+  basePrice      Decimal        @map("base_price") @db.Decimal(10, 2)
+  taxable        Boolean        @default(true)
+  preparationMin Int            @default(0) @map("preparation_min")
+  imageUrl       String?        @map("image_url") @db.VarChar(500)
+  status         MenuItemStatus @default(available)
+  sortOrder      Int            @default(0) @map("sort_order")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+
+  category        MenuCategory          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  modifierGroups  ModifierGroup[]
+  priceOverrides  OutletPriceOverride[]
+  orderItems      OrderItem[]
+
+  @@map("menu_items")
+}
+
+model ModifierGroup {
+  id         String  @id @default(uuid()) @db.Uuid
+  menuItemId String  @map("menu_item_id") @db.Uuid
+  name       String  @db.VarChar(100)
+  required   Boolean @default(false)
+  multiSelect Boolean @default(false) @map("multi_select")
+  minSelect  Int     @default(0) @map("min_select")
+  maxSelect  Int     @default(1) @map("max_select")
+  sortOrder  Int     @default(0) @map("sort_order")
+
+  menuItem  MenuItem         @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  options   ModifierOption[]
+
+  @@map("modifier_groups")
+}
+
+model ModifierOption {
+  id              String  @id @default(uuid()) @db.Uuid
+  modifierGroupId String  @map("modifier_group_id") @db.Uuid
+  name            String  @db.VarChar(100)
+  priceAdjustment Decimal @default(0) @map("price_adjustment") @db.Decimal(10, 2)
+  isDefault       Boolean @default(false) @map("is_default")
+  isActive        Boolean @default(true) @map("is_active")
+  sortOrder       Int     @default(0) @map("sort_order")
+
+  modifierGroup    ModifierGroup      @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+  orderItemMods    OrderItemModifier[]
+
+  @@map("modifier_options")
+}
+
+model OutletPriceOverride {
+  id         String   @id @default(uuid()) @db.Uuid
+  outletId   String   @map("outlet_id") @db.Uuid
+  menuItemId String   @map("menu_item_id") @db.Uuid
+  price      Decimal  @db.Decimal(10, 2)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  outlet   Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@unique([outletId, menuItemId])
+  @@map("outlet_price_overrides")
+}
+
+// ─── OPERATIONS — FLOOR & TABLES ─────────────────────────────────────────────
+
+model FloorSection {
+  id       String  @id @default(uuid()) @db.Uuid
+  outletId String  @map("outlet_id") @db.Uuid
+  name     String  @db.VarChar(100)
+  sortOrder Int    @default(0) @map("sort_order")
+  isActive Boolean @default(true) @map("is_active")
+
+  outlet Outlet  @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  tables Table[]
+
+  @@map("floor_sections")
+}
+
+model Table {
+  id            String      @id @default(uuid()) @db.Uuid
+  floorSectionId String     @map("floor_section_id") @db.Uuid
+  outletId      String      @map("outlet_id") @db.Uuid
+  tableNumber   String      @map("table_number") @db.VarChar(20)
+  capacity      Int         @default(4)
+  status        TableStatus @default(available)
+  posX          Int?        @map("pos_x")
+  posY          Int?        @map("pos_y")
+  isActive      Boolean     @default(true) @map("is_active")
+
+  floorSection FloorSection  @relation(fields: [floorSectionId], references: [id], onDelete: Cascade)
+  outlet       Outlet        @relation(fields: [outletId], references: [id])
+  orders       Order[]
+  reservations Reservation[]
+
+  @@unique([outletId, tableNumber])
+  @@map("tables")
+}
+
+// ─── OPERATIONS — ORDERS ─────────────────────────────────────────────────────
+
+model Order {
+  id           String      @id @default(uuid()) @db.Uuid
+  outletId     String      @map("outlet_id") @db.Uuid
+  tableId      String?     @map("table_id") @db.Uuid
+  shiftId      String?     @map("shift_id") @db.Uuid
+  orderNumber  String      @unique @map("order_number") @db.VarChar(30)
+  status       OrderStatus @default(open)
+  guestCount   Int         @default(1) @map("guest_count")
+  subtotal     Decimal     @default(0) @map("subtotal") @db.Decimal(10, 2)
+  taxAmount    Decimal     @default(0) @map("tax_amount") @db.Decimal(10, 2)
+  serviceCharge Decimal    @default(0) @map("service_charge") @db.Decimal(10, 2)
+  total        Decimal     @default(0) @map("total") @db.Decimal(10, 2)
+  notes        String?     @db.VarChar(500)
+  openedBy     String?     @map("opened_by") @db.Uuid
+  closedBy     String?     @map("closed_by") @db.Uuid
+  openedAt     DateTime    @default(now()) @map("opened_at") @db.Timestamptz()
+  closedAt     DateTime?   @map("closed_at") @db.Timestamptz()
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+
+  outlet   Outlet      @relation(fields: [outletId], references: [id])
+  table    Table?      @relation(fields: [tableId], references: [id])
+  shift    Shift?      @relation(fields: [shiftId], references: [id])
+  items    OrderItem[]
+  payments Payment[]
+
+  @@index([outletId, status])
+  @@index([outletId, openedAt(sort: Desc)])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String          @id @default(uuid()) @db.Uuid
+  orderId     String          @map("order_id") @db.Uuid
+  menuItemId  String          @map("menu_item_id") @db.Uuid
+  name        String          @db.VarChar(150)
+  unitPrice   Decimal         @map("unit_price") @db.Decimal(10, 2)
+  quantity    Int             @default(1)
+  lineTotal   Decimal         @map("line_total") @db.Decimal(10, 2)
+  status      OrderItemStatus @default(pending)
+  notes       String?         @db.VarChar(300)
+  voidReason  String?         @map("void_reason") @db.VarChar(300)
+  sentToKdsAt DateTime?       @map("sent_to_kds_at") @db.Timestamptz()
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz()
+
+  order     Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem  MenuItem           @relation(fields: [menuItemId], references: [id])
+  modifiers OrderItemModifier[]
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model OrderItemModifier {
+  id               String  @id @default(uuid()) @db.Uuid
+  orderItemId      String  @map("order_item_id") @db.Uuid
+  modifierOptionId String  @map("modifier_option_id") @db.Uuid
+  name             String  @db.VarChar(100)
+  priceAdjustment  Decimal @map("price_adjustment") @db.Decimal(10, 2)
+
+  orderItem      OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifierOption ModifierOption @relation(fields: [modifierOptionId], references: [id])
+
+  @@map("order_item_modifiers")
+}
+
+// ─── OPERATIONS — PAYMENTS ────────────────────────────────────────────────────
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  orderId       String        @map("order_id") @db.Uuid
+  method        PaymentMethod
+  status        PaymentStatus @default(pending)
+  amount        Decimal       @db.Decimal(10, 2)
+  tenderedAmount Decimal?     @map("tendered_amount") @db.Decimal(10, 2)
+  changeAmount  Decimal?      @map("change_amount") @db.Decimal(10, 2)
+  reference     String?       @db.VarChar(100)
+  processedAt   DateTime?     @map("processed_at") @db.Timestamptz()
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+// ─── OPERATIONS — RESERVATIONS ────────────────────────────────────────────────
+
+model Reservation {
+  id            String            @id @default(uuid()) @db.Uuid
+  outletId      String            @map("outlet_id") @db.Uuid
+  tableId       String?           @map("table_id") @db.Uuid
+  guestName     String            @map("guest_name") @db.VarChar(100)
+  guestPhone    String?           @map("guest_phone") @db.VarChar(30)
+  guestEmail    String?           @map("guest_email") @db.VarChar(100)
+  partySize     Int               @map("party_size")
+  reservedFor   DateTime          @map("reserved_for") @db.Timestamptz()
+  status        ReservationStatus @default(confirmed)
+  notes         String?           @db.VarChar(500)
+  createdBy     String?           @map("created_by") @db.Uuid
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
+
+  outlet Outlet @relation(fields: [outletId], references: [id])
+  table  Table?  @relation(fields: [tableId], references: [id])
+
+  @@index([outletId, reservedFor])
+  @@map("reservations")
+}
+
+// ─── OPERATIONS — SHIFTS ─────────────────────────────────────────────────────
+
+model Shift {
+  id            String      @id @default(uuid()) @db.Uuid
+  outletId      String      @map("outlet_id") @db.Uuid
+  shiftNumber   String      @map("shift_number") @db.VarChar(30)
+  status        ShiftStatus @default(open)
+  openedBy      String?     @map("opened_by") @db.Uuid
+  closedBy      String?     @map("closed_by") @db.Uuid
+  openingFloat  Decimal     @default(0) @map("opening_float") @db.Decimal(10, 2)
+  closingCash   Decimal?    @map("closing_cash") @db.Decimal(10, 2)
+  totalSales    Decimal?    @map("total_sales") @db.Decimal(10, 2)
+  totalTax      Decimal?    @map("total_tax") @db.Decimal(10, 2)
+  totalOrders   Int?        @map("total_orders")
+  voidCount     Int?        @map("void_count")
+  openedAt      DateTime    @default(now()) @map("opened_at") @db.Timestamptz()
+  closedAt      DateTime?   @map("closed_at") @db.Timestamptz()
+
+  outlet Outlet  @relation(fields: [outletId], references: [id])
+  orders Order[]
+
+  @@map("shifts")
 }
 
 // ─── IDENTITY & ACCESS MANAGEMENT ────────────────────────────────────────────

@@ -39,8 +39,11 @@ export default function DashboardPage() {
     { label: 'Regions', count: null, icon: '📍', ready: true, href: '/dashboard/regions' },
     { label: 'Outlets', count: null, icon: '🏪', ready: true, href: '/dashboard/outlets' },
     { label: 'Stations', count: null, icon: '🖥️', ready: true, href: '/dashboard/stations' },
-    { label: 'Operations', count: null, icon: '⚙️', ready: false, href: '#' },
-    { label: 'Menu & Recipes', count: null, icon: '🍽️', ready: false, href: '#' },
+    { label: 'Orders', count: null, icon: '🧾', ready: true, href: '/orders' },
+    { label: 'Floor Plan', count: null, icon: '🪑', ready: true, href: '/tables' },
+    { label: 'Menu', count: null, icon: '🍽️', ready: true, href: '/menu' },
+    { label: 'KDS', count: null, icon: '📺', ready: true, href: '/kds' },
+    { label: 'Reservations', count: null, icon: '📅', ready: true, href: '/reservations' },
     { label: 'HR & Payroll', count: null, icon: '👥', ready: false, href: '#' },
     { label: 'Finance', count: null, icon: '💰', ready: false, href: '#' },
     { label: 'Supply Chain', count: null, icon: '🏭', ready: false, href: '#' },
@@ -55,7 +58,7 @@ export default function DashboardPage() {
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-red-500 flex items-center justify-center font-bold text-sm">F</div>
           <span className="font-semibold">FnB Management</span>
-          <span className="text-slate-400 text-sm ml-2">Module 0 — Foundation</span>
+          <span className="text-slate-400 text-sm ml-2">Module 1 — Operations Core</span>
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right">
