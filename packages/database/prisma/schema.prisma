@@ -86,6 +86,7 @@ model Brand {
   accountingPeriods AccountingPeriod[]
   arInvoices  ARInvoice[]
   budgets     Budget[]
+  ingredients Ingredient[]
 
   @@unique([nationId, code])
   @@map("brands")
@@ -134,14 +135,16 @@ model Outlet {
   orders         Order[]
   reservations   Reservation[]
   shifts         Shift[]
-  financialEvents FinancialEvent[]
-  journalLines    JournalLine[]
-  vendorInvoices  VendorInvoice[]
-  employees       Employee[]
-  workSchedules   WorkSchedule[]
-  attendances     Attendance[]
-  arInvoices      ARInvoice[]
-  budgets         Budget[]
+  financialEvents      FinancialEvent[]
+  journalLines         JournalLine[]
+  vendorInvoices       VendorInvoice[]
+  employees            Employee[]
+  workSchedules        WorkSchedule[]
+  attendances          Attendance[]
+  arInvoices           ARInvoice[]
+  budgets              Budget[]
+  inventoryRecords     Inventory[]
+  inventoryTransactions InventoryTransaction[]
 
   @@unique([brandId, code])
   @@map("outlets")
@@ -280,6 +283,7 @@ model MenuItem {
   modifierGroups  ModifierGroup[]
   priceOverrides  OutletPriceOverride[]
   orderItems      OrderItem[]
+  recipe          Recipe?
 
   @@map("menu_items")
 }
@@ -1103,5 +1107,115 @@ model BudgetLine {
   @@unique([budgetId, accountId, period])
   @@index([budgetId])
   @@map("budget_lines")
+}
+
+// ─── M8: INVENTORY & RECIPES ──────────────────────────────────────────────────
+
+enum StorageTemp {
+  ambient
+  chilled
+  frozen
+}
+
+enum InventoryTxnType {
+  grn
+  sale_deduction
+  waste
+  adjustment
+  transfer
+}
+
+model Ingredient {
+  id            String      @id @default(uuid()) @db.Uuid
+  brandId       String      @map("brand_id") @db.Uuid
+  code          String      @db.VarChar(50)
+  name          String      @db.VarChar(150)
+  category      String?     @db.VarChar(50)
+  unit          String      @db.VarChar(20)
+  reorderPoint  Decimal?    @map("reorder_point") @db.Decimal(10, 3)
+  parLevel      Decimal?    @map("par_level") @db.Decimal(10, 3)
+  shelfLifeDays Int?        @map("shelf_life_days")
+  storageTemp   StorageTemp @default(ambient) @map("storage_temp")
+  isActive      Boolean     @default(true) @map("is_active")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+
+  brand            Brand                  @relation(fields: [brandId], references: [id])
+  inventoryRecords Inventory[]
+  transactions     InventoryTransaction[]
+  recipeLines      RecipeIngredient[]
+
+  @@unique([brandId, code])
+  @@index([brandId, isActive])
+  @@map("ingredients")
+}
+
+model Inventory {
+  id             String    @id @default(uuid()) @db.Uuid
+  outletId       String    @map("outlet_id") @db.Uuid
+  ingredientId   String    @map("ingredient_id") @db.Uuid
+  quantityOnHand Decimal   @default(0) @map("quantity_on_hand") @db.Decimal(10, 3)
+  lastCountedAt  DateTime? @map("last_counted_at") @db.Timestamptz()
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  outlet     Outlet     @relation(fields: [outletId], references: [id])
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@unique([outletId, ingredientId])
+  @@index([outletId])
+  @@map("inventory")
+}
+
+model InventoryTransaction {
+  id           String           @id @default(uuid()) @db.Uuid
+  outletId     String           @map("outlet_id") @db.Uuid
+  ingredientId String           @map("ingredient_id") @db.Uuid
+  type         InventoryTxnType
+  quantity     Decimal          @db.Decimal(10, 3)
+  unitCost     Decimal?         @map("unit_cost") @db.Decimal(10, 4)
+  referenceId  String?          @map("reference_id") @db.Uuid
+  notes        String?
+  createdBy    String?          @map("created_by") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  outlet     Outlet     @relation(fields: [outletId], references: [id])
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@index([outletId, createdAt(sort: Desc)])
+  @@index([ingredientId, outletId])
+  @@index([type, outletId])
+  @@map("inventory_transactions")
+}
+
+model Recipe {
+  id            String   @id @default(uuid()) @db.Uuid
+  menuItemId    String   @unique @map("menu_item_id") @db.Uuid
+  yieldQuantity Decimal  @default(1) @map("yield_quantity") @db.Decimal(6, 2)
+  yieldUnit     String   @default("portion") @map("yield_unit") @db.VarChar(20)
+  version       Int      @default(1)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  menuItem    MenuItem           @relation(fields: [menuItemId], references: [id])
+  ingredients RecipeIngredient[]
+
+  @@index([menuItemId])
+  @@map("recipes")
+}
+
+model RecipeIngredient {
+  id           String  @id @default(uuid()) @db.Uuid
+  recipeId     String  @map("recipe_id") @db.Uuid
+  ingredientId String  @map("ingredient_id") @db.Uuid
+  quantity     Decimal @db.Decimal(10, 4)
+  unit         String  @db.VarChar(20)
+  isOptional   Boolean @default(false) @map("is_optional")
+
+  recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@unique([recipeId, ingredientId])
+  @@index([recipeId])
+  @@map("recipe_ingredients")
 }
 

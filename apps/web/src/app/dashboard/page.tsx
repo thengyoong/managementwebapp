@@ -46,7 +46,7 @@ export default function DashboardPage() {
     { label: 'Reservations', count: null, icon: '📅', ready: true, href: '/reservations' },
     { label: 'HR & Payroll', count: null, icon: '👥', ready: true, href: '/hr/employees' },
     { label: 'Finance', count: null, icon: '💰', ready: true, href: '/finance/cash' },
-    { label: 'Supply Chain', count: null, icon: '🏭', ready: false, href: '#' },
+    { label: 'Supply Chain', count: null, icon: '🏭', ready: true, href: '/scm/ingredients' },
     { label: 'CRM & Marketing', count: null, icon: '📣', ready: false, href: '#' },
     { label: 'Analytics', count: null, icon: '📊', ready: false, href: '#' },
   ]
@@ -58,7 +58,7 @@ export default function DashboardPage() {
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-red-500 flex items-center justify-center font-bold text-sm">F</div>
           <span className="font-semibold">FnB Management</span>
-          <span className="text-slate-400 text-sm ml-2">Module 5 — HR Core</span>
+          <span className="text-slate-400 text-sm ml-2">Module 8 — Inventory &amp; Recipes</span>
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right">
