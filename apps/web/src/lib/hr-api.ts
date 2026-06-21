@@ -66,6 +66,14 @@ export const hrApi = {
     create: (data: any, token: string) => hrPost('/hr/payroll/runs', token, data),
     get: (id: string, token: string) => hrGet(`/hr/payroll/runs/${id}`, token),
     approve: (id: string, token: string) => hrPatch(`/hr/payroll/runs/${id}/approve`, token),
+    markPaid: (id: string, token: string) => hrPatch(`/hr/payroll/runs/${id}/paid`, token),
+    lock: (id: string, token: string) => hrPatch(`/hr/payroll/runs/${id}/lock`, token),
+    payslip: (runId: string, employeeId: string, token: string) =>
+      hrGet(`/hr/payroll/runs/${runId}/payslips/${employeeId}`, token),
+    bankExportUrl: (runId: string) =>
+      `${HR_URL}/api/v1/hr/payroll/runs/${runId}/bank-export`,
+    payslipHtmlUrl: (runId: string, employeeId: string) =>
+      `${HR_URL}/api/v1/hr/payroll/runs/${runId}/payslips/${employeeId}/html`,
   },
   schedules: {
     list: (outletId: string, token: string) => hrGet(`/hr/schedules?outletId=${outletId}`, token),
