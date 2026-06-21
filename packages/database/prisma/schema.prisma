@@ -88,7 +88,9 @@ model Brand {
   accountingPeriods AccountingPeriod[]
   arInvoices  ARInvoice[]
   budgets     Budget[]
-  ingredients Ingredient[]
+  ingredients  Ingredient[]
+  promotions   Promotion[]
+  salesTargets SalesTarget[]
 
   @@unique([nationId, code])
   @@map("brands")
@@ -149,6 +151,8 @@ model Outlet {
   inventoryTransactions InventoryTransaction[]
   purchaseOrders        PurchaseOrder[]
   goodsReceiptNotes     GoodsReceiptNote[]
+  promotions            Promotion[]
+  salesTargets          SalesTarget[]
 
   @@unique([brandId, code])
   @@map("outlets")
@@ -1360,3 +1364,65 @@ model GRNLine {
   @@map("grn_lines")
 }
 
+// ─── M10: SALES & ANALYTICS ──────────────────────────────────────────────────
+
+enum PromotionType {
+  happy_hour
+  combo
+  item_discount
+  percentage_off
+  fixed_off
+  bundle
+}
+
+enum PromotionStatus {
+  active
+  inactive
+  scheduled
+  expired
+}
+
+model Promotion {
+  id            String          @id @default(uuid()) @db.Uuid
+  outletId      String?         @map("outlet_id") @db.Uuid
+  brandId       String          @map("brand_id") @db.Uuid
+  name          String          @db.VarChar(150)
+  description   String?         @db.VarChar(500)
+  type          PromotionType
+  status        PromotionStatus @default(active)
+  conditions    Json            @default("{}")
+  discountType  String          @map("discount_type") @db.VarChar(20)
+  discountValue Decimal         @map("discount_value") @db.Decimal(10, 2)
+  menuItemIds   String[]        @map("menu_item_ids")
+  validFrom     DateTime        @map("valid_from") @db.Date
+  validUntil    DateTime?       @map("valid_until") @db.Date
+  createdBy     String?         @map("created_by") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz()
+
+  outlet Outlet? @relation(fields: [outletId], references: [id])
+  brand  Brand   @relation(fields: [brandId], references: [id])
+
+  @@index([brandId, status])
+  @@index([outletId, status])
+  @@map("promotions")
+}
+
+model SalesTarget {
+  id            String   @id @default(uuid()) @db.Uuid
+  outletId      String?  @map("outlet_id") @db.Uuid
+  brandId       String   @map("brand_id") @db.Uuid
+  period        DateTime @db.Date
+  targetRevenue Decimal  @map("target_revenue") @db.Decimal(15, 2)
+  notes         String?  @db.VarChar(300)
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  outlet Outlet? @relation(fields: [outletId], references: [id])
+  brand  Brand   @relation(fields: [brandId], references: [id])
+
+  @@index([brandId, period])
+  @@index([outletId, period])
+  @@map("sales_targets")
+}

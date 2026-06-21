@@ -100,3 +100,33 @@ export const openShift = (token: string, data: any) =>
 
 export const closeShift = (token: string, shiftId: string, data: any) =>
   request<any>(`/ops/shifts/${shiftId}/close`, token, { method: 'POST', body: JSON.stringify(data) })
+
+// ── Sales & Analytics ─────────────────────────────────────────────────────────
+
+export const getSalesRevenue = (token: string, params: { outletId?: string; date?: string; period?: string }) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][])
+  return request<any>(`/sales/revenue?${q}`, token)
+}
+
+export const getSalesVoids = (token: string, params: { outletId?: string; from?: string; to?: string }) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][])
+  return request<any>(`/sales/voids?${q}`, token)
+}
+
+export const listPromotions = (token: string, brandId: string, outletId?: string) =>
+  request<any[]>(`/sales/promotions?brandId=${brandId}${outletId ? `&outletId=${outletId}` : ''}`, token)
+
+export const createPromotion = (token: string, data: any) =>
+  request<any>('/sales/promotions', token, { method: 'POST', body: JSON.stringify(data) })
+
+export const updatePromotion = (token: string, id: string, data: any) =>
+  request<any>(`/sales/promotions/${id}`, token, { method: 'PATCH', body: JSON.stringify(data) })
+
+export const deletePromotion = (token: string, id: string) =>
+  request<any>(`/sales/promotions/${id}`, token, { method: 'DELETE' })
+
+export const getTargetsWithActuals = (token: string, brandId: string, year?: number) =>
+  request<any[]>(`/sales/targets/actuals?brandId=${brandId}${year ? `&year=${year}` : ''}`, token)
+
+export const upsertSalesTarget = (token: string, data: any) =>
+  request<any>('/sales/targets', token, { method: 'POST', body: JSON.stringify(data) })
