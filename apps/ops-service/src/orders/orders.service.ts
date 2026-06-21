@@ -55,7 +55,7 @@ export class OrdersService {
   async addItem(orderId: string, dto: AddOrderItemDto, userId?: string) {
     const order = await this.prisma.order.findUnique({ where: { id: orderId } })
     if (!order) throw new NotFoundException('Order not found')
-    if (order.status !== 'open') throw new BadRequestException('Can only add items to open orders')
+    if (!['open', 'in_prep', 'served'].includes(order.status)) throw new BadRequestException('Cannot add items to a closed or voided order')
 
     const menuItem = await this.prisma.menuItem.findUnique({ where: { id: dto.menuItemId } })
     if (!menuItem) throw new NotFoundException('Menu item not found')

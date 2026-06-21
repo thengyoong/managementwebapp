@@ -21,12 +21,22 @@ export function getDb(): Database.Database {
 
 function migrate(db: Database.Database) {
   db.exec(`
+    -- Printer config cache
+    CREATE TABLE IF NOT EXISTS printers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      ip_address TEXT NOT NULL,
+      port INTEGER DEFAULT 9100,
+      type TEXT DEFAULT 'kitchen'
+    );
+
     -- Menu cache
     CREATE TABLE IF NOT EXISTS menu_categories (
       id TEXT PRIMARY KEY,
       menu_id TEXT NOT NULL,
       name TEXT NOT NULL,
-      sort_order INTEGER DEFAULT 0
+      sort_order INTEGER DEFAULT 0,
+      printer_id TEXT
     );
 
     CREATE TABLE IF NOT EXISTS menu_items (
@@ -168,6 +178,9 @@ function migrate(db: Database.Database) {
       value INTEGER DEFAULT 0
     );
   `)
+
+  // Additive migrations for existing installs
+  try { db.exec(`ALTER TABLE menu_categories ADD COLUMN printer_id TEXT`) } catch {}
 }
 
 export function nextOrderNumber(): string {

@@ -62,11 +62,21 @@ export default function OrderScreen({ appState, orderId, onBack, onPay, onClose 
     }
   }
 
+  async function handleBack() {
+    const activeItems = order?.items.filter((i) => i.status !== 'voided') ?? []
+    if (activeItems.length === 0) {
+      await window.pos.orders.cancelEmpty(orderId)
+    }
+    onBack()
+  }
+
   async function handleFire() {
     try {
       await window.pos.orders.updateStatus(orderId, 'in_prep')
       const updated = await window.pos.orders.getOrder(orderId)
       if (updated) setOrder(updated)
+      // Route kitchen chits to the correct printer(s) per category
+      window.pos.printer.fireOrder(orderId).catch((e: any) => setError(`Print error: ${e.message}`))
     } catch (e: any) {
       setError(e.message)
     }
@@ -80,7 +90,7 @@ export default function OrderScreen({ appState, orderId, onBack, onPay, onClose 
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#111827' }}>
       {/* Toolbar */}
       <div style={{ background: '#1f2937', borderBottom: '1px solid #374151', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-        <button onClick={onBack} style={{ background: '#374151', border: 'none', borderRadius: 8, padding: '6px 14px', color: '#d1d5db', cursor: 'pointer', fontSize: 13 }}>
+        <button onClick={handleBack} style={{ background: '#374151', border: 'none', borderRadius: 8, padding: '6px 14px', color: '#d1d5db', cursor: 'pointer', fontSize: 13 }}>
           ← Back
         </button>
         <span style={{ color: '#9ca3af', fontSize: 12 }}>Order</span>
@@ -95,6 +105,11 @@ export default function OrderScreen({ appState, orderId, onBack, onPay, onClose 
           >
             Fire to Kitchen
           </button>
+        )}
+        {order && ['in_prep', 'served'].includes(order.status) && (
+          <span style={{ background: '#374151', borderRadius: 8, padding: '7px 14px', color: '#9ca3af', fontSize: 12 }}>
+            {order.status === 'in_prep' ? 'In Kitchen' : 'Served'} — new items sent to kitchen on add
+          </span>
         )}
 
         {order && order.status !== 'closed' && order.status !== 'voided' && (
@@ -117,13 +132,13 @@ export default function OrderScreen({ appState, orderId, onBack, onPay, onClose 
       {/* Split: menu items | order ticket */}
       <div style={{ flex: 1, overflow: 'hidden', display: 'flex', gap: 0 }}>
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-          {order && order.status !== 'open' && (
+          {order && ['closed', 'voided'].includes(order.status) && (
             <div style={{ background: '#1e3a5f', padding: '8px 16px', fontSize: 12, color: '#93c5fd' }}>
-              Order status: <strong>{order.status}</strong> — adding items is disabled.
+              Order <strong>{order.status}</strong> — no further changes allowed.
             </div>
           )}
           <div style={{ flex: 1, overflow: 'auto' }}>
-            {order?.status === 'open' ? (
+            {order && ['open', 'in_prep', 'served'].includes(order.status) ? (
               <ItemGrid categories={categories} onSelect={setSelectedItem} />
             ) : (
               <div style={{ padding: 20, color: '#6b7280', fontSize: 13 }}>

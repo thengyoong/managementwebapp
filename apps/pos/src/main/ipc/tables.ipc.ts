@@ -31,16 +31,22 @@ async function fetchAndCacheFloor(outletId: string): Promise<CachedTable[]> {
   for (const sec of sections) {
     for (const t of sec.tables ?? []) {
       const activeOrder = t.orders?.[0]
+      // Map server order UUID → local order UUID so re-opening works on local-first DB
+      let localOrderId: string | null = null
+      if (activeOrder?.id) {
+        const localRow = db.prepare(`SELECT id FROM orders WHERE server_id = ?`).get(activeOrder.id) as any
+        localOrderId = localRow?.id ?? null
+      }
       insert.run(
         t.id, sec.id, sec.name, t.tableNumber, t.capacity, t.status,
         t.posX ?? null, t.posY ?? null,
-        activeOrder?.id ?? null, activeOrder?.orderNumber ?? null
+        localOrderId, activeOrder?.orderNumber ?? null
       )
       tables.push({
         id: t.id, sectionId: sec.id, sectionName: sec.name,
         tableNumber: t.tableNumber, capacity: t.capacity, status: t.status,
         posX: t.posX, posY: t.posY,
-        activeOrderId: activeOrder?.id, activeOrderNumber: activeOrder?.orderNumber,
+        activeOrderId: localOrderId ?? undefined, activeOrderNumber: activeOrder?.orderNumber,
       })
     }
   }

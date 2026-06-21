@@ -14,6 +14,7 @@ import { KdsModule } from './kds/kds.module'
 import { ReservationsModule } from './reservations/reservations.module'
 import { ShiftsModule } from './shifts/shifts.module'
 import { SalesModule } from './sales/sales.module'
+import { PrintersModule } from './printers/printers.module'
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { SalesModule } from './sales/sales.module'
     ReservationsModule,
     ShiftsModule,
     SalesModule,
+    PrintersModule,
   ],
   controllers: [HealthController],
   providers: [

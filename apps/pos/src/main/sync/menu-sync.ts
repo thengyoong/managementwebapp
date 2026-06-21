@@ -18,8 +18,11 @@ export async function syncMenu(outletId: string): Promise<void> {
   const menus = await res.json() as any[]
   const db = getDb()
 
+  const insertPrinter = db.prepare(
+    `INSERT OR REPLACE INTO printers (id, name, ip_address, port, type) VALUES (?, ?, ?, ?, ?)`
+  )
   const insertCategory = db.prepare(
-    `INSERT OR REPLACE INTO menu_categories (id, menu_id, name, sort_order) VALUES (?, ?, ?, ?)`
+    `INSERT OR REPLACE INTO menu_categories (id, menu_id, name, sort_order, printer_id) VALUES (?, ?, ?, ?, ?)`
   )
   const insertItem = db.prepare(
     `INSERT OR REPLACE INTO menu_items (id, category_id, name, description, effective_price, preparation_min, image_url, status, sort_order)
@@ -34,15 +37,27 @@ export async function syncMenu(outletId: string): Promise<void> {
      VALUES (?, ?, ?, ?, ?, ?)`
   )
 
+  // Fetch and cache printers alongside menu
+  const printersRes = await fetch(`${OPS_URL}/api/v1/ops/printers?outletId=${outletId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null)
+  const printers: any[] = printersRes?.ok ? await printersRes.json() : []
+
   const run = db.transaction(() => {
     db.prepare(`DELETE FROM modifier_options`).run()
     db.prepare(`DELETE FROM modifier_groups`).run()
     db.prepare(`DELETE FROM menu_items`).run()
     db.prepare(`DELETE FROM menu_categories`).run()
+    db.prepare(`DELETE FROM printers`).run()
+
+    for (const p of printers) {
+      insertPrinter.run(p.id, p.name, p.ipAddress, p.port ?? 9100, p.type ?? 'kitchen')
+    }
 
     for (const menu of menus) {
       for (const cat of menu.categories ?? []) {
-        insertCategory.run(cat.id, menu.id, cat.name, cat.sortOrder ?? 0)
+        insertCategory.run(cat.id, menu.id, cat.name, cat.sortOrder ?? 0, cat.printer?.id ?? null)
         for (const item of cat.items ?? []) {
           insertItem.run(
             item.id, cat.id, item.name, item.description ?? null,

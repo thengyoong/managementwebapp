@@ -153,6 +153,7 @@ model Outlet {
   goodsReceiptNotes     GoodsReceiptNote[]
   promotions            Promotion[]
   salesTargets          SalesTarget[]
+  printers              Printer[]
 
   @@unique([brandId, code])
   @@map("outlets")
@@ -175,6 +176,15 @@ model Station {
 }
 
 // ─── OPERATIONS — ENUMS ──────────────────────────────────────────────────────
+
+enum PrinterType {
+  receipt
+  kitchen
+  bar
+  custom
+
+  @@map("printer_type")
+}
 
 enum MenuStatus {
   draft
@@ -239,6 +249,25 @@ enum ShiftStatus {
   closed
 }
 
+// ─── OPERATIONS — PRINTERS ───────────────────────────────────────────────────
+
+model Printer {
+  id        String      @id @default(uuid()) @db.Uuid
+  outletId  String      @map("outlet_id") @db.Uuid
+  name      String      @db.VarChar(100)
+  ipAddress String      @map("ip_address") @db.VarChar(45)
+  port      Int         @default(9100)
+  type      PrinterType @default(kitchen)
+  isActive  Boolean     @default(true) @map("is_active")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+
+  outlet     Outlet         @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  categories MenuCategory[]
+
+  @@index([outletId])
+  @@map("printers")
+}
+
 // ─── OPERATIONS — MENU ───────────────────────────────────────────────────────
 
 model Menu {
@@ -261,13 +290,15 @@ model Menu {
 model MenuCategory {
   id          String  @id @default(uuid()) @db.Uuid
   menuId      String  @map("menu_id") @db.Uuid
+  printerId   String? @map("printer_id") @db.Uuid
   name        String  @db.VarChar(100)
   description String? @db.VarChar(500)
   sortOrder   Int     @default(0) @map("sort_order")
   isActive    Boolean @default(true) @map("is_active")
 
-  menu  Menu       @relation(fields: [menuId], references: [id], onDelete: Cascade)
-  items MenuItem[]
+  menu    Menu      @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  printer Printer?  @relation(fields: [printerId], references: [id], onDelete: SetNull)
+  items   MenuItem[]
 
   @@map("menu_categories")
 }

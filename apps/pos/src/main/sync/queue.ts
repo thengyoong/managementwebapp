@@ -37,11 +37,22 @@ async function processItem(item: SyncQueueItem, token: string): Promise<boolean>
   switch (item.type) {
     case 'ORDER_CREATE':
       url = `${OPS_URL}/api/v1/ops/orders`
+      body = { outletId: payload.outletId, tableId: payload.tableId, shiftId: payload.shiftId, guestCount: payload.guestCount }
       break
-    case 'ORDER_ADD_ITEM':
-      url = `${OPS_URL}/api/v1/ops/orders/${payload.orderId}/items`
+    case 'ORDER_ADD_ITEM': {
+      // payload.orderId may be a local UUID if the order hadn't synced when the item was added
+      const db = getDb()
+      const localOrder = db.prepare(`SELECT server_id FROM orders WHERE id = ?`).get(payload.orderId) as any
+      const serverOrderId = localOrder?.server_id ?? payload.orderId
+      if (!localOrder?.server_id) {
+        // Parent order never reached the server — drop this item to avoid permanent failure
+        db.prepare(`UPDATE sync_queue SET status = 'failed', error = ? WHERE id = ?`).run('Parent order not synced', item.id)
+        return false
+      }
+      url = `${OPS_URL}/api/v1/ops/orders/${serverOrderId}/items`
       body = payload.item
       break
+    }
     case 'ORDER_VOID_ITEM':
       url = `${OPS_URL}/api/v1/ops/orders/${payload.orderId}/items/${payload.itemId}/void`
       method = 'PATCH'

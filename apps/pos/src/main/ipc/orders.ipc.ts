@@ -76,13 +76,18 @@ export function registerOrdersIpc() {
        VALUES (?, ?, ?, ?, ?, ?, 'open', ?, 0, 0, 0, 0, ?, 0)`
     ).run(id, outletId, tableId ?? null, tableNumber ?? null, shiftId ?? null, orderNumber, guestCount, openedAt)
 
+    const serverShiftId = shiftId
+      ? (db.prepare(`SELECT server_id FROM shifts WHERE id=?`).get(shiftId) as any)?.server_id ?? null
+      : null
+    const serverPayload = { outletId, tableId: tableId ?? null, shiftId: serverShiftId, guestCount }
+
     if (isOnline()) {
       const token = await getValidToken()
       if (token) {
         fetch(`${OPS_URL}/api/v1/ops/orders`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ outletId, tableId, shiftId, guestCount, orderNumber }),
+          body: JSON.stringify(serverPayload),
           signal: AbortSignal.timeout(10_000),
         }).then(async (r) => {
           if (r.ok) {
@@ -90,11 +95,11 @@ export function registerOrdersIpc() {
             db.prepare(`UPDATE orders SET server_id=?, synced=1 WHERE id=?`).run(data.id, id)
           }
         }).catch(() => {
-          enqueue('ORDER_CREATE', { localId: id, outletId, tableId, shiftId, guestCount, orderNumber })
+          enqueue('ORDER_CREATE', { localId: id, ...serverPayload })
         })
       }
     } else {
-      enqueue('ORDER_CREATE', { localId: id, outletId, tableId, shiftId, guestCount, orderNumber })
+      enqueue('ORDER_CREATE', { localId: id, ...serverPayload })
     }
 
     const row = db.prepare(`SELECT * FROM orders WHERE id=?`).get(id) as any
@@ -174,6 +179,39 @@ export function registerOrdersIpc() {
         }
       } else {
         enqueue('ORDER_VOID_ITEM', { orderId: order.server_id, itemId, reason })
+      }
+    }
+  })
+
+  ipcMain.handle('orders:cancelEmpty', async (_e, orderId: string) => {
+    const db = getDb()
+    const order = db.prepare(`SELECT * FROM orders WHERE id=?`).get(orderId) as any
+    if (!order) return
+
+    const activeItems = (db.prepare(`SELECT COUNT(*) as n FROM order_items WHERE order_id=? AND status != 'voided'`).get(orderId) as any).n
+    if (activeItems > 0) return
+
+    db.prepare(`DELETE FROM order_item_modifiers WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id=?)`).run(orderId)
+    db.prepare(`DELETE FROM order_items WHERE order_id=?`).run(orderId)
+    db.prepare(`DELETE FROM orders WHERE id=?`).run(orderId)
+
+    if (order.table_id) {
+      db.prepare(`UPDATE floor_tables SET status='available', active_order_id=NULL, active_order_number=NULL WHERE id=?`).run(order.table_id)
+    }
+
+    if (order.server_id) {
+      if (isOnline()) {
+        const token = await getValidToken()
+        if (token) {
+          fetch(`${OPS_URL}/api/v1/ops/orders/${order.server_id}/status`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ status: 'voided' }),
+            signal: AbortSignal.timeout(10_000),
+          }).catch(() => enqueue('ORDER_STATUS', { orderId: order.server_id, status: 'voided' }))
+        }
+      } else {
+        enqueue('ORDER_STATUS', { orderId: order.server_id, status: 'voided' })
       }
     }
   })

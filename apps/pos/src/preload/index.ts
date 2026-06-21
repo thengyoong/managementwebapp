@@ -20,6 +20,7 @@ const api: PosAPI = {
     create: (outletId, tableId, shiftId, guestCount) => ipcRenderer.invoke('orders:create', outletId, tableId, shiftId, guestCount),
     addItem: (orderId, menuItemId, quantity, modifiers, notes) => ipcRenderer.invoke('orders:addItem', orderId, menuItemId, quantity, modifiers, notes),
     voidItem: (orderId, itemId, reason) => ipcRenderer.invoke('orders:voidItem', orderId, itemId, reason),
+    cancelEmpty: (orderId) => ipcRenderer.invoke('orders:cancelEmpty', orderId),
     getOrder: (orderId) => ipcRenderer.invoke('orders:getOrder', orderId),
     getLive: (outletId) => ipcRenderer.invoke('orders:getLive', outletId),
     updateStatus: (orderId, status) => ipcRenderer.invoke('orders:updateStatus', orderId, status),
@@ -36,6 +37,8 @@ const api: PosAPI = {
   },
   printer: {
     printReceipt: (orderId) => ipcRenderer.invoke('printer:printReceipt', orderId),
+    getAll: () => ipcRenderer.invoke('printer:getAll'),
+    fireOrder: (orderId) => ipcRenderer.invoke('printer:fireOrder', orderId),
   },
   on: (channel, listener) => {
     ipcRenderer.on(channel, (_event, ...args) => listener(...args))

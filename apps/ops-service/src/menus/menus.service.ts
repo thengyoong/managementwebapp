@@ -164,6 +164,7 @@ export class MenusService {
           where: { isActive: true },
           orderBy: { sortOrder: 'asc' },
           include: {
+            printer: { select: { id: true, name: true, ipAddress: true, port: true, type: true } },
             items: {
               where: { status: 'available' },
               orderBy: { sortOrder: 'asc' },

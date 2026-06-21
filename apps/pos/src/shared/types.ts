@@ -62,6 +62,14 @@ export interface CachedMenuCategory {
 
 export type TableStatus = 'available' | 'occupied' | 'reserved' | 'dirty' | 'inactive'
 
+export interface CachedPrinter {
+  id: string
+  name: string
+  ip_address: string
+  port: number
+  type: 'receipt' | 'kitchen' | 'bar' | 'custom'
+}
+
 export interface CachedTable {
   id: string
   sectionId: string
@@ -204,6 +212,7 @@ export interface PosAPI {
     create(outletId: string, tableId?: string, shiftId?: string, guestCount?: number): Promise<LocalOrder>
     addItem(orderId: string, menuItemId: string, quantity: number, modifiers: OrderItemModifier[], notes?: string): Promise<LocalOrderItem>
     voidItem(orderId: string, itemId: string, reason: string): Promise<void>
+    cancelEmpty(orderId: string): Promise<void>
     getOrder(orderId: string): Promise<LocalOrder | null>
     getLive(outletId: string): Promise<LocalOrder[]>
     updateStatus(orderId: string, status: OrderStatus): Promise<void>
@@ -220,6 +229,8 @@ export interface PosAPI {
   }
   printer: {
     printReceipt(orderId: string): Promise<void>
+    getAll(): Promise<CachedPrinter[]>
+    fireOrder(orderId: string): Promise<{ printed: number; results: { printer: string; ok: boolean; error?: string }[] }>
   }
   on(channel: string, listener: (...args: any[]) => void): void
   off(channel: string, listener: (...args: any[]) => void): void
