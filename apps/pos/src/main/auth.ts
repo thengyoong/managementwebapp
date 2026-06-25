@@ -100,7 +100,6 @@ export async function getValidToken(): Promise<string | null> {
     })
 
     if (!res.ok) {
-      logout()
       return null
     }
 

@@ -396,6 +396,9 @@ model Table {
   status        TableStatus @default(available)
   posX          Int?        @map("pos_x")
   posY          Int?        @map("pos_y")
+  width         Int         @default(88) @map("width")
+  height        Int         @default(88) @map("height")
+  shape         String      @default("square") @map("shape") @db.VarChar(10)
   isActive      Boolean     @default(true) @map("is_active")
 
   floorSection FloorSection  @relation(fields: [floorSectionId], references: [id], onDelete: Cascade)

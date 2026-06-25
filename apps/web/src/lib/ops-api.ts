@@ -1,14 +1,25 @@
+import { refreshAccessToken } from './auth'
+
 const OPS_URL = process.env.NEXT_PUBLIC_OPS_URL ?? 'http://localhost:3003'
 
 async function request<T>(path: string, token: string, opts?: RequestInit): Promise<T> {
-  const res = await fetch(`${OPS_URL}/api/v1${path}`, {
-    ...opts,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...opts?.headers,
-    },
-  })
+  const doFetch = (t: string) =>
+    fetch(`${OPS_URL}/api/v1${path}`, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${t}`,
+        ...opts?.headers,
+      },
+    })
+
+  let res = await doFetch(token)
+
+  if (res.status === 401) {
+    const newToken = await refreshAccessToken()
+    if (newToken) res = await doFetch(newToken)
+  }
+
   if (!res.ok) {
     const err = await res.json().catch(() => ({ message: res.statusText }))
     throw new Error(err.message ?? res.statusText)
@@ -52,6 +63,18 @@ export const updateTableStatus = (token: string, tableId: string, status: string
     method: 'PATCH',
     body: JSON.stringify({ status }),
   })
+
+export const updateTable = (token: string, id: string, data: any) =>
+  request<any>(`/ops/tables/${id}`, token, { method: 'PATCH', body: JSON.stringify(data) })
+
+export const deleteTable = (token: string, id: string) =>
+  request<any>(`/ops/tables/${id}`, token, { method: 'DELETE' })
+
+export const updateFloorSection = (token: string, id: string, data: any) =>
+  request<any>(`/ops/floor-sections/${id}`, token, { method: 'PATCH', body: JSON.stringify(data) })
+
+export const deleteFloorSection = (token: string, id: string) =>
+  request<any>(`/ops/floor-sections/${id}`, token, { method: 'DELETE' })
 
 // ── Orders ────────────────────────────────────────────────────────────────────
 

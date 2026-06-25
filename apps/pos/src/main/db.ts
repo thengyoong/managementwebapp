@@ -86,6 +86,8 @@ function migrate(db: Database.Database) {
       status TEXT DEFAULT 'available',
       pos_x INTEGER,
       pos_y INTEGER,
+      width INTEGER DEFAULT 88,
+      height INTEGER DEFAULT 88,
       active_order_id TEXT,
       active_order_number TEXT
     );
@@ -181,6 +183,9 @@ function migrate(db: Database.Database) {
 
   // Additive migrations for existing installs
   try { db.exec(`ALTER TABLE menu_categories ADD COLUMN printer_id TEXT`) } catch {}
+  try { db.exec(`ALTER TABLE floor_tables ADD COLUMN width INTEGER DEFAULT 88`) } catch {}
+  try { db.exec(`ALTER TABLE floor_tables ADD COLUMN height INTEGER DEFAULT 88`) } catch {}
+  try { db.exec(`ALTER TABLE floor_tables ADD COLUMN shape TEXT DEFAULT 'square'`) } catch {}
 }
 
 export function nextOrderNumber(): string {

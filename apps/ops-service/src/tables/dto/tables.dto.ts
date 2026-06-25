@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { IsString, IsOptional, IsUUID, IsInt, Min, MaxLength, IsEnum, IsBoolean } from 'class-validator'
+import { IsString, IsOptional, IsUUID, IsInt, Min, MaxLength, IsEnum, IsBoolean, IsIn } from 'class-validator'
 
 export class CreateFloorSectionDto {
   @ApiProperty() @IsUUID() outletId: string
@@ -14,6 +14,9 @@ export class CreateTableDto {
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) capacity?: number
   @ApiPropertyOptional() @IsOptional() @IsInt() posX?: number
   @ApiPropertyOptional() @IsOptional() @IsInt() posY?: number
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(40) width?: number
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(40) height?: number
+  @ApiPropertyOptional() @IsOptional() @IsIn(['square', 'round']) shape?: string
 }
 
 export enum TableStatusDto {
@@ -33,5 +36,13 @@ export class UpdateTableDto {
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) capacity?: number
   @ApiPropertyOptional() @IsOptional() @IsInt() posX?: number
   @ApiPropertyOptional() @IsOptional() @IsInt() posY?: number
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(40) width?: number
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(40) height?: number
+  @ApiPropertyOptional() @IsOptional() @IsIn(['square', 'round']) shape?: string
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean
+}
+
+export class UpdateFloorSectionDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) name?: string
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) sortOrder?: number
 }

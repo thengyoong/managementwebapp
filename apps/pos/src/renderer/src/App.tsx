@@ -30,7 +30,7 @@ export default function App() {
   const [zReport, setZReport] = useState<ZReport | null>(null)
 
   useEffect(() => {
-    window.pos.auth.getSession().then((user) => {
+    window.pos.auth.validateSession().then((user) => {
       if (user) {
         setAppState((s) => ({ ...s, user }))
         checkShift(OUTLET_ID)
@@ -110,6 +110,10 @@ export default function App() {
           <HomeScreen
             appState={appState}
             onOpenOrder={handleOpenOrder}
+            onSessionExpired={() => {
+              setAppState(s => ({ ...s, user: null, shift: null }))
+              setScreen({ name: 'login' })
+            }}
           />
         )}
         {screen.name === 'order' && (

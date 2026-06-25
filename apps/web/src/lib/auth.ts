@@ -20,6 +20,30 @@ export function getUser<T = unknown>(): T | null {
   return raw ? (JSON.parse(raw) as T) : null
 }
 
+export function getRefreshToken(): string | null {
+  return typeof window !== 'undefined' ? localStorage.getItem(REFRESH_KEY) : null
+}
+
+export async function refreshAccessToken(): Promise<string | null> {
+  const rt = getRefreshToken()
+  if (!rt) return null
+  try {
+    const IAM_URL = process.env.NEXT_PUBLIC_IAM_URL ?? 'http://localhost:3001'
+    const res = await fetch(`${IAM_URL}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: rt }),
+    })
+    if (!res.ok) { clearSession(); return null }
+    const data = await res.json()
+    localStorage.setItem(ACCESS_KEY, data.access_token)
+    if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token)
+    return data.access_token as string
+  } catch {
+    return null
+  }
+}
+
 export function clearSession() {
   localStorage.removeItem(ACCESS_KEY)
   localStorage.removeItem(REFRESH_KEY)

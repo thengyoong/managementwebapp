@@ -79,6 +79,9 @@ export interface CachedTable {
   status: TableStatus
   posX?: number
   posY?: number
+  width?: number
+  height?: number
+  shape?: 'square' | 'round'
   activeOrderId?: string
   activeOrderNumber?: string
 }
@@ -198,6 +201,7 @@ export interface PosAPI {
     login(email: string, password: string): Promise<PosUser>
     logout(): Promise<void>
     getSession(): Promise<PosUser | null>
+    validateSession(): Promise<PosUser | null>
   }
   menu: {
     sync(outletId: string): Promise<void>
